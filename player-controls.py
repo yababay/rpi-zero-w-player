@@ -7,6 +7,7 @@ from signal import pause
 # Глобальные переменные для управления плейлистами и звуком
 current_playlist_idx = 1  # Начинаем с 1-го плейлиста
 saved_volume = 100        # Память для функции Mute
+volume_direction = -1     # Направление изменения: -1 (тише), +1 (громче)
 
 # === КЛАВИАТУРА 1: УПРАВЛЕНИЕ ТРЕКАМИ (Внешний ряд пинов) ===
 btn_prev_track = Button(21, pull_up=True, bounce_time=0.05)
@@ -85,29 +86,39 @@ def playlist_prev():
     except Exception as e:
         print(f"Ошибка при смене плейлиста: {e}")
       
-# --- Функция Mute (Глушение звука) ---
+# --- Функция циклической регулировки громкости на одной кнопке ---
 def toggle_mute():
-    global saved_volume
+    global volume_direction
     try:
-        # Узнаем текущую громкость из вывода mpc (строка вида "volume: 80%")
-        result = subprocess.run(["mpc", "volume"], capture_output=True, text=True)
+        # 1. Получаем текущую громкость из вывода mpc (строка вида "volume: 80%")
+        result = subprocess.run(["mpc", "volume"], capture_output=True, text=True, check=True)
         current_vol_str = result.stdout.strip()
         
-        if "volume:  0%" in current_vol_str or "volume:0%" in current_vol_str.replace(" ", ""):
-            # Если звук уже на нуле, возвращаем сохраненное значение
-            print(f"Кнопка Mute: Включаем звук обратно на {saved_volume}%")
-            subprocess.run(["mpc", "volume", str(saved_volume)])
-        else:
-            # Запоминаем текущую громкость (вырезаем цифры)
-            vol_digits = "".join(filter(str.isdigit, current_vol_str))
-            saved_volume = int(vol_digits) if vol_digits else 100
-            if saved_volume == 0: saved_volume = 100 # Страховка
+        # Вырезаем только цифры из строки
+        vol_digits = "".join(filter(str.isdigit, current_vol_str))
+        current_volume = int(vol_digits) if vol_digits else 100
+        
+        # 2. Определяем направление шага
+        if current_volume >= 100:
+            volume_direction = -1  # Достигли максимума, теперь идем вниз
+            print("Достигнут максимум громкости (100%). Переключаем направление вниз.")
+        elif current_volume <= 0:
+            volume_direction = 1   # Достигли минимума, теперь идем вверх
+            print("Достигнут минимум громкости (0%). Переключаем направление вверх.")
             
-            print(f"Кнопка Mute: Глушим звук (сохранено значение {saved_volume}%)")
-            subprocess.run(["mpc", "volume", "0"])
+        # 3. Рассчитываем новую громкость с шагом 10
+        new_volume = current_volume + (volume_direction * 10)
+        
+        # Страховка границ (на всякий случай)
+        if new_volume > 100: new_volume = 100
+        if new_volume < 0: new_volume = 0
+        
+        # 4. Применяем новую громкость в mpc
+        print(f"Кнопка громкости: изменяем {current_volume}% -> {new_volume}%")
+        subprocess.run(["mpc", "volume", str(new_volume)], check=True)
+        
     except Exception as e:
-        print(f"Ошибка при обработке Mute: {e}")
-
+        print(f"Ошибка при регулировке громкости: {e}")
 
 # === ПРИВЯЗКА ФУНКЦИЙ К ЖЕЛЕЗНЫМ ПИНАМ ===
 btn_prev_track.when_pressed = track_prev
