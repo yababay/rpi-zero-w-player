@@ -1,0 +1,11 @@
+[Unit]
+Description=Wait and connect Bluetooth audio devices
+After=bluetooth.service
+Requires=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bt-watchdog
+User=root
+TimeoutStartSec=infinity
+

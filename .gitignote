@@ -1,0 +1,3 @@
+mpd-bt-autostart/DEBIAN/
+*.deb
+.env

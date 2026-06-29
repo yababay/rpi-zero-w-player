@@ -1,0 +1,49 @@
+#!/bin/bash
+
+MPD_CONF="/etc/mpd.conf"
+
+echo "Инициализация Bluetooth контроллера..."
+sudo rfkill unblock bluetooth
+sleep 1
+bluetoothctl power on
+sleep 2
+
+while true; do
+    # Проверяем, включен ли адаптер Pi
+    if ! bluetoothctl show | grep -q "Powered: yes"; then
+        bluetoothctl power on
+        sleep 3
+    fi
+
+    # Динамически вытягиваем ВСЕ MAC-адреса из mpd.conf
+    # Ищет паттерн вида XX:XX:XX:XX:XX:XX внутри строки bluealsa
+    DEVICES=$(grep -oE "([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}" "$MPD_CONF" | sort -u)
+
+    if [ -z "$DEVICES" ]; then
+        echo "ВНИМАНИЕ: В $MPD_CONF не найдено Bluetooth устройств (патерн bluealsa)!"
+        sleep 10
+        continue
+    fi
+
+    # Перебираем найденные устройства
+    for MAC in $DEVICES; do
+        # 1. Если устройство уже подключено
+        if bluetoothctl info "$MAC" | grep -q "Connected: yes"; then
+            echo "Устройство $MAC уже подключено!"
+            exit 0
+        fi
+
+        # 2. Попытка подключения
+        echo "Попытка подключения к $MAC..."
+        if bluetoothctl connect "$MAC" 2>&1 | grep -E -q "Connection successful|Successful"; then
+            echo "Успешно подключено к $MAC! Ожидание инициализации звука..."
+            sleep 5
+            exit 0
+        fi
+        sleep 2
+    done
+
+    echo "Аудиоустройства не найдены в эфире. Ожидание 10 секунд..."
+    sleep 10
+done
+

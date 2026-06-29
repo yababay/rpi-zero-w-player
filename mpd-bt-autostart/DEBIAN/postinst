@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    echo "Активация служб автозапуска MPD Bluetooth..."
+    systemctl daemon-reload
+    systemctl enable bt-watchdog.service
+    systemctl enable mpc-autostart.service
+fi
+
+exit 0
+

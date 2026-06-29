@@ -1,0 +1,13 @@
+[Unit]
+Description=MPC playlist autostart after BT connected
+Requires=mpd.service bt-watchdog.service
+After=mpd.service bt-watchdog.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash -c "/usr/bin/mpc stop && /usr/bin/mpc clear && /usr/bin/mpc load 001-calm-classic && /usr/bin/mpc shuffle && /usr/bin/mpc play"
+User=pi
+
+[Install]
+WantedBy=multi-user.target
+
