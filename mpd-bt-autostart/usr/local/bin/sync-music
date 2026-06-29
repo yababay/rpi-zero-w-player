@@ -1,0 +1,29 @@
+#!/bin/bash
+HOST_MAIN="192.168.0.202" # IP-адрес хоста с главной коллекцией
+LOCAL_DIR="/var/lib/mpd"
+REMOTE_DIR="/mnt/1tb" # Или где у вас хранится музыка на Pi
+
+# Ждем стабилизации интерфейса
+sleep 5
+
+if ping -c 1 -W 2 "$HOST_MAIN" > /dev/null; then
+    echo "Начало синхронизации музыки с $HOST_MAIN..." | logger -t music-sync
+
+    # Добавлены флаги:
+    # --timeout=30 (если сеть зависнет на 30 сек, rsync прервется сам, а не повесит скрипт)
+    # --partial (сохраняет недокачанные файлы, чтобы продолжить при следующем подключении)
+    rsync -avz --delete --timeout=30 --partial --exclude='.*' "media:${REMOTE_DIR}/music" "$LOCAL_DIR"
+    rsync -avz --delete --timeout=30 --partial --exclude='.*' "media:${REMOTE_DIR}/playlists" "$LOCAL_DIR"
+    RSYNC_STATUS=$?
+
+    if [ $RSYNC_STATUS -eq 0 ]; then
+        echo "Синхронизация успешно завершена. Обновление базы MPD..." | logger -t music-sync
+        mpc update
+    else
+        echo "Ошибка rsync (код: $RSYNC_STATUS). Возможно, оборвалась связь." | logger -t music-sync -p user.err
+        exit 1
+    fi
+else
+    echo "Хост $HOST_MAIN недоступен." | logger -t music-sync -p user.err
+    exit 1
+fi

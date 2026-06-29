@@ -1,0 +1,17 @@
+[Unit]
+Description=GPIO Player Buttons Control
+# Ждем полной инициализации звука и самого музыкального плеера MPD:
+After=sound.target mpd.service
+Requires=mpd.service
+
+[Service]
+Type=simple
+# Запускаем скрипт от имени вашего пользователя (замените pi на ваше имя, если оно другое):
+User=pi
+WorkingDirectory=/home/pi
+ExecStart=/usr/local/bin/player-controls
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

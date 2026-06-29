@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync Music Collection via rsync
+After=network.target
+
+[Service]
+Type=oneshot
+User=pi
+ExecStart=/usr/local/bin/sync-music
+
+[Install]
+WantedBy=multi-user.target

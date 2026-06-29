@@ -1,0 +1,53 @@
+#!/bin/bash
+
+STICKER_DB="/var/lib/mpd/sticker.sql"
+BLACK_LIST="/tmp/mpd_blacklist.txt"
+
+# 1. Проверяем аргументы (скрипту нужно передать имя плейлиста, например: MyPlaylist.m3u)
+if [ -z "$1" ]; then
+    echo "Использование: $0 <имя_плейлиста.m3u>"
+    exit 1
+fi
+
+TARGET_PLAYLIST="/var/lib/mpd/playlists/$1"
+
+if [ ! -f "$TARGET_PLAYLIST" ]; then
+    echo "Ошибка: Плейлист $TARGET_PLAYLIST не найден!"
+    exit 1
+fi
+
+# 2. Извлекаем из SQLite актуальный черный список (rating = 1)
+if [ -f "$STICKER_DB" ]; then
+    sudo sqlite3 "$STICKER_DB" "SELECT uri FROM sticker WHERE name='rating' AND value='1';" > "$BLACK_LIST"
+else
+    touch "$BLACK_LIST"
+fi
+
+# 3. Если черный список пуст — фильтровать нечего, выходим
+if [ ! -s "$BLACK_LIST" ]; then
+    echo "Черный список пуст. Фильтрация плейлиста $1 не требуется."
+    rm -f "$BLACK_LIST"
+    exit 0
+fi
+
+# 4. Магия фильтрации: оставляем только то, чего НЕТ в черном списке
+# Результат временно пишем во временный файл, затем заменяем оригинал
+TEMP_PLAYLIST="/tmp/cleaned.m3u"
+grep -Fvx -f "$BLACK_LIST" "$TARGET_PLAYLIST" > "$TEMP_PLAYLIST"
+
+# Считаем, сколько песен было удалено
+OLD_COUNT=$(wc -l < "$TARGET_PLAYLIST")
+NEW_COUNT=$(wc -l < "$TEMP_PLAYLIST")
+DELETED=$((OLD_COUNT - NEW_COUNT))
+
+# Перезаписываем оригинальный плейлист очищенной версией
+mv "$TEMP_PLAYLIST" "$TARGET_PLAYLIST"
+sudo chown mpd:audio "$TARGET_PLAYLIST"
+
+# Чистим за собой
+rm -f "$BLACK_LIST"
+
+echo "Очистка завершена! Удалено треков: $DELETED. Осталось в плейлисте: $NEW_COUNT"
+# Обновляем базу плейлистов MPD
+mpc update
+

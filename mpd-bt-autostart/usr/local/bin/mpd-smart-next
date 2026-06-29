@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# Получаем путь к треку, который играет прямо сейчас
+CURRENT_TRACK=$(mpc current -f "%file%")
+
+if [ -n "$CURRENT_TRACK" ]; then
+    echo "Пользователь пропустил трек. Ставим rating 1 для: $CURRENT_TRACK"
+    # Маркируем файл в базе MPD
+    mpc sticker "$CURRENT_TRACK" set rating 1
+fi
+
+# Только после этого переключаем на следующий трек
+mpc next
+
